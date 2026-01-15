@@ -5,6 +5,14 @@ use App\Http\Controllers\VenueController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\WilayahController;
+
+Route::prefix('api/wilayah')->group(function () {
+    Route::get('provinces', [WilayahController::class, 'provinces']);
+    Route::get('regencies/{provinceId}', [WilayahController::class, 'regencies']);
+    Route::get('districts/{regencyId}', [WilayahController::class, 'districts']);
+    Route::get('villages/{districtId}', [WilayahController::class, 'villages']);
+});
 
 Route::get('/', function () {
     return view('welcome');

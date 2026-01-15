@@ -196,97 +196,33 @@ if (!window.editScheduleInitialized) {
     };
 
     // 5. EVENT LISTENERS (Updated)
-    document.body.addEventListener("click", (e) => {
-        const target = e.target;
+    document.body.addEventListener("change", (e) => {
+        if (e.target.matches(".day-selector, .day-selector-new")) {
+            const select = e.target;
+            const newDay = select.value; // Pastikan ini lowercase dari value option
+            const wrapper = select.closest(".schedule-wrapper, .schedule-wrapper-new");
+            const fieldId = wrapper.dataset.field;
+            const isNewField = select.classList.contains("day-selector-new");
 
-        // --- Routing Tombol Tambah ---
-        if (target.closest(".add-new-field")) Actions.addField(target.closest(".add-new-field"));
-        else if (target.classList.contains("add-slot")) Actions.addSlot(target);
-        else if (target.matches(".add-day, .add-day-new")) Actions.addDay(target);
-        else if (target.classList.contains("delete-image-btn")) Actions.deleteImage(target);
+            // Cari semua input di dalam blok hari tersebut
+            select.closest(".day-block").querySelectorAll("input").forEach(input => {
+                let name = input.name;
 
-        // --- Logic Hapus (Visual + Data) ---
-
-        // A. HAPUS LAPANGAN BARU (Belum masuk DB, langsung hapus visual saja)
-        else if (target.closest(".remove-new-field")) {
-            if (confirm("Hapus lapangan baru ini?")) target.closest(".new-field-card").remove();
-        }
-
-        // B. HAPUS SESI / JAM (PENTING: Ini perbaikan utamanya)
-        else if (target.classList.contains("remove-slot")) {
-            const row = target.closest(".schedule-row");
-            const inputTime = row.querySelector("input[name*='prices']");
-
-            // Cek apakah ini data lama (punya ID di dalam attribute name)
-            // Format name lama: prices[field_id][day][SCHEDULE_ID][time]
-            // Kita cari angka di kurung siku ketiga
-            if (inputTime && inputTime.name.startsWith("prices")) {
-                // Regex untuk ambil ID: cari angka di dalam kurung siku setelah nama hari
-                // Contoh string: prices[1][senin][45][time] -> Kita mau ambil angka 45
-                const match = inputTime.name.match(/prices\[\d+\]\[.+?\]\[(\d+)\]/);
-
-                if (match && match[1]) {
-                    const scheduleId = match[1];
-                    const form = row.closest("form");
-
-                    // Buat surat perintah hapus untuk sesi ini
-                    const input = document.createElement("input");
-                    input.type = "hidden";
-                    input.name = "deleted_schedules[]"; // Array penampung ID yg dihapus
-                    input.value = scheduleId;
-                    form.appendChild(input);
-
-                    console.log("Menandai schedule ID " + scheduleId + " untuk dihapus.");
-                }
-            }
-
-            if (confirm("Hapus jam ini?")) row.remove();
-        }
-
-        // C. HAPUS HARI (Perbaikan agar lebih akurat)
-        else if (target.classList.contains("remove-day")) {
-            if (confirm("Hapus semua jadwal di hari ini?")) {
-                const dayBlock = target.closest(".day-block");
-                const strongTag = dayBlock.querySelector("strong");
-
-                // Jika ada tag <strong> berarti ini hari lama yg tersimpan di DB
-                if (strongTag) {
-                    const wrapper = dayBlock.closest(".schedule-wrapper");
-                    const fieldId = wrapper.dataset.field;
-                    const dayName = strongTag.textContent.trim().toLowerCase();
-                    const form = dayBlock.closest("form");
-
-                    // Buat surat perintah hapus hari
-                    const input = document.createElement("input");
-                    input.type = "hidden";
-                    input.name = `deleted_days[${fieldId}][]`;
-                    input.value = dayName;
-
-                    // PENTING: Append ke FORM, bukan ke dayBlock (karena dayBlock bakal dihapus)
-                    form.appendChild(input);
-
-                    console.log(`Menandai hari ${dayName} di lapangan ${fieldId} untuk dihapus.`);
+                if (isNewField) {
+                    // Format: new_fields[FIELD_ID][schedules][OLD_DAY][...][...]
+                    // Kita ganti [OLD_DAY] dengan [newDay]
+                    // Regex mencari pola [schedules][apapun]
+                    name = name.replace(/\[schedules\]\[.*?\]/, `[schedules][${newDay}]`);
+                } else {
+                    // Format: prices[FIELD_ID][OLD_DAY][SCHEDULE_ID][ATTR]
+                    // Kita ganti [OLD_DAY] dengan [newDay]
+                    // Gunakan fieldId untuk memastikan kita mengganti di tempat yang tepat
+                    const regex = new RegExp(`prices\\[${fieldId}\\]\\[.*?\\]`);
+                    name = name.replace(regex, `prices[${fieldId}][${newDay}]`);
                 }
 
-                dayBlock.remove();
-            }
-        }
-
-        // D. HAPUS LAPANGAN LAMA
-        else if (target.closest(".delete-field")) {
-            const btn = target.closest(".delete-field");
-            if (confirm("Hapus lapangan lama? Semua jadwal di lapangan ini akan hilang.")) {
-                const card = btn.closest(".card");
-                const form = card.closest("form");
-
-                const input = document.createElement("input");
-                input.type = "hidden";
-                input.name = "deleted_fields[]";
-                input.value = btn.dataset.fieldId;
-                form.appendChild(input);
-
-                card.remove();
-            }
+                input.name = name;
+            });
         }
     });
 
@@ -305,6 +241,96 @@ if (!window.editScheduleInitialized) {
                 const replacement = isNewField ? `[schedules][${newDay}]` : `prices[${fieldId}][${newDay}]`;
                 input.name = input.name.replace(pattern, replacement);
             });
+        }
+    });
+
+    document.body.addEventListener("click", (e) => {
+        const target = e.target;
+
+        // Cek tombol mana yang diklik
+        const btnAddField = target.closest(".add-new-field");
+        const btnAddSlot = target.closest(".add-slot");
+        const btnAddDay = target.closest(".add-day, .add-day-new");
+        const btnRemoveSlot = target.closest(".remove-slot");
+        const btnRemoveDay = target.closest(".remove-day");
+        const btnRemoveField = target.closest(".remove-new-field");
+        const btnDeleteField = target.closest(".delete-field");
+        const btnDeleteImage = target.closest("input[name='delete_images[]']"); // Untuk checkbox gambar (opsional jika pakai button)
+
+        // EKSEKUSI ACTION
+        if (btnAddField) {
+            Actions.addField(btnAddField);
+        }
+        else if (btnAddSlot) {
+            Actions.addSlot(btnAddSlot);
+        }
+        else if (btnAddDay) {
+            Actions.addDay(btnAddDay);
+        }
+
+        // LOGIKA HAPUS (DELETE)
+        else if (btnRemoveSlot) {
+            // Cek apakah ini slot lama (ada di database)
+            const row = btnRemoveSlot.closest(".schedule-row");
+            const inputPrice = row.querySelector("input[name*='price']");
+
+            // Jika name input mengandung 'prices', berarti ini data lama
+            if (inputPrice && inputPrice.name.startsWith("prices")) {
+                // Ambil ID schedule dari attribut name: prices[fieldId][day][SCHEDULE_ID][price]
+                const match = inputPrice.name.match(/prices\[\d+\]\[.+?\]\[(\d+)\]/);
+                if (match && match[1]) {
+                    const scheduleId = match[1];
+                    const form = row.closest("form");
+                    // Buat input hidden untuk memberi tahu controller data ini dihapus
+                    const input = document.createElement("input");
+                    input.type = "hidden";
+                    input.name = "deleted_schedules[]";
+                    input.value = scheduleId;
+                    form.appendChild(input);
+                }
+            }
+            if (confirm("Hapus sesi jam ini?")) row.remove();
+        }
+
+        else if (btnRemoveDay) {
+            if (confirm("Hapus seluruh jadwal hari ini?")) {
+                const dayBlock = btnRemoveDay.closest(".day-block");
+                const strongTag = dayBlock.querySelector("strong");
+
+                // Jika hari lama (ada tag strong), tandai untuk dihapus di DB
+                if (strongTag) {
+                    const wrapper = dayBlock.closest(".schedule-wrapper");
+                    const fieldId = wrapper.dataset.field;
+                    const dayName = strongTag.textContent.trim().toLowerCase();
+                    const form = dayBlock.closest("form");
+
+                    const input = document.createElement("input");
+                    input.type = "hidden";
+                    input.name = `deleted_days[${fieldId}][]`;
+                    input.value = dayName;
+                    form.appendChild(input);
+                }
+                dayBlock.remove();
+            }
+        }
+
+        else if (btnRemoveField) {
+            if (confirm("Hapus lapangan baru ini?")) btnRemoveField.closest(".new-field-card").remove();
+        }
+
+        else if (btnDeleteField) {
+            if (confirm("Yakin hapus lapangan ini beserta semua jadwalnya?")) {
+                const card = btnDeleteField.closest(".card");
+                const form = card.closest("form");
+
+                const input = document.createElement("input");
+                input.type = "hidden";
+                input.name = "deleted_fields[]";
+                input.value = btnDeleteField.dataset.fieldId;
+                form.appendChild(input);
+
+                card.remove();
+            }
         }
     });
 

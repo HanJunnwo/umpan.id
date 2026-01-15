@@ -52,7 +52,7 @@
                         <x-slot name="content">
                             @if (Auth::user()->role === 'admin')
                                 <x-dropdown-link :href="route('profile.venues')">
-                                    <i class="bi bi-person-fill"></i> {{ __('Profile') }}
+                                    <i class="bi bi-pin-map"></i> {{ __('Lapangan saya') }}
                                 </x-dropdown-link>
                             @endif
 
@@ -147,7 +147,7 @@
                     {{-- END TAMBAHAN --}}
 
                     <x-responsive-nav-link :href="route('profile.venues')">
-                        {{ __('Profile') }}
+                        {{ __('Lapangan Saya') }}
                     </x-responsive-nav-link>
 
                     <x-responsive-nav-link :href="route('profile.edit')">

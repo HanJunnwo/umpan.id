@@ -9,8 +9,10 @@ use App\Models\VenueImage;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Models\FieldSchedule;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Laravolt\Indonesia\Models\Province;
 
 class VenueController extends Controller
 {
@@ -21,35 +23,36 @@ class VenueController extends Controller
     {
         //
         $venues = Venue::with(['images'])->where('user_id', auth()->id())->orderBy('id', 'desc')->paginate(10);
-        // variable $venues isinya berupa data dari models venue beeserta relasinya dengan images namun hanaya user yang sedang login yang bisa melihat data tersebut, lalu diurutkan berdasarkan id secara descending dan ditampilkan 10 data per halaman
-        return view('profile.page-profile',
-        // mengirim data $venues ke view profile.page-profile
-        // [
-        //     'venues' => $venues
-        // ]
-        compact('venues')
-        );
 
+        // TAMBAHAN: Ambil semua data provinsi untuk dropdown
+        $provinces = Province::all();
+
+        // Kirim variable $provinces ke view
+        return view('profile.page-profile', compact('venues', 'provinces'));
     }
 
     public function indexPublic(Request $request)
     {
-        // 1. Inisialisasi Query dengan Eager Loading (supaya query ringan)
         $venues = Venue::with(['images', 'fields.schedules', 'reviews']);
 
-        // 2. Filter berdasarkan nama lapangan (Search)
-        if ($request->has('search') && $request->search != null) {
+        // Filter nama
+        if ($request->filled('search')) {
             $venues->where('name', 'LIKE', '%' . $request->search . '%');
         }
 
-        // 3. Filter berdasarkan kota (City)
-        if ($request->has('city') && $request->city != null) {
-            $venues->where('city', $request->city);
+        // Filter provinsi
+        if ($request->filled('province_id')) {
+            $venues->where('province_id', $request->province_id);
         }
 
-        $venues = $venues->withCount('reviews')->orderBy('reviews_count', 'desc')->paginate(10)->withQueryString();
+        // Filter kabupaten/kota
+        if ($request->filled('regency_id')) {
+            $venues->where('regency_id', $request->regency_id);
+        }
 
-        return view("dashboard", compact('venues'));
+        $venues = $venues->paginate(10)->withQueryString();
+
+        return view('dashboard', compact('venues'));
     }
 
     /**
@@ -66,29 +69,37 @@ class VenueController extends Controller
     public function store(Request $request)
     {
         //
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'required|string',
-            'facilities' => 'required|string',
-            'address' => 'required|string|max:255',
-            'city' => 'required|in:medan,aceh,jakarta',
-            'open_time' => 'required|date_format:H:i',
-            'close_time' => 'required|date_format:H:i|after:open_time',
-            'images.*' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-        ],
-        [
-            'name.required' => 'Nama venue wajib diisi.',
-            'description.required' => 'Deskripsi venue wajib diisi.',
-            'facilities.required' => 'Fasilitas venue wajib diisi.',
-            'address.required' => 'Alamat venue wajib diisi.',
-            'city.required' => 'Kota venue wajib diisi.',
-            'open_time.required' => 'Waktu buka venue wajib diisi.',
-            'close_time.required' => 'Waktu tutup venue wajib diisi.',
-            'close_time.after' => 'Waktu tutup harus setelah waktu buka.',
-            'images.*.image' => 'File harus berupa gambar.',
-            'images.*.mimes' => 'Gambar harus berformat jpeg, png, atau jpg.',
-            'images.*.max' => 'Ukuran gambar maksimal 2MB.',
-        ]);
+        $data = $request->validate(
+            [
+                'name' => 'required|string|max:255',
+                'description' => 'required|string',
+                'facilities' => 'required|string',
+                'address' => 'required|string|max:255',
+                'province_id' => 'required|string',
+                'province_name' => 'required|string',
+                'regency_id' => 'required|string',
+                'regency_name' => 'required|string',
+                'district_id' => 'required|string',
+                'district_name' => 'required|string',
+                'open_time' => 'required|date_format:H:i',
+                'close_time' => 'required|date_format:H:i|after:open_time',
+            ],
+            [
+                'name.required' => 'Nama venue wajib diisi.',
+                'description.required' => 'Deskripsi venue wajib diisi.',
+                'facilities.required' => 'Fasilitas venue wajib diisi.',
+                'address.required' => 'Alamat venue wajib diisi.',
+                'province_id.required' => 'Provinsi wajib dipilih.',
+                'regency_id.required' => 'Kabupaten/Kota wajib dipilih.',
+                'district_id.required' => 'Kecamatan wajib dipilih.',
+                'open_time.required' => 'Waktu buka venue wajib diisi.',
+                'close_time.required' => 'Waktu tutup venue wajib diisi.',
+                'close_time.after' => 'Waktu tutup harus setelah waktu buka.',
+                'images.*.image' => 'File harus berupa gambar.',
+                'images.*.mimes' => 'Gambar harus berformat jpeg, png, atau jpg.',
+                'images.*.max' => 'Ukuran gambar maksimal 2MB.',
+            ]
+        );
         $data['user_id'] = auth()->id();
         $data['slug'] = Str::slug($request->name) . '-' . time();
 
@@ -158,7 +169,7 @@ class VenueController extends Controller
         //
         $venue->load('fields.schedules');
 
-    return view('detail-venue.show-detail', compact('venue'));
+        return view('detail-venue.show-detail', compact('venue'));
     }
 
     /**
@@ -174,60 +185,103 @@ class VenueController extends Controller
      */
     public function update(Request $request, String $id)
     {
-        //
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'description' => 'required|string',
-            'facilities' => 'required|string',
-            'address' => 'required|string|max:255',
-            'city' => 'required|in:medan,aceh,jakarta',
-            'open_time' => 'required|date_format:H:i',
-            'close_time' => 'required|date_format:H:i|after:open_time',
-            'images.*' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-        ],
-        [
-            'name.required' => 'Nama venue wajib diisi.',
-            'description.required' => 'Deskripsi venue wajib diisi.',
-            'facilities.required' => 'Fasilitas venue wajib diisi.',
-            'address.required' => 'Alamat venue wajib diisi.',
-            'city.required' => 'Kota venue wajib diisi.',
-            'open_time.required' => 'Waktu buka venue wajib diisi.',
-            'close_time.required' => 'Waktu tutup venue wajib diisi.',
-            'close_time.after' => 'Waktu tutup harus setelah waktu buka.',
-            'images.*.image' => 'File harus berupa gambar.',
-            'images.*.mimes' => 'Gambar harus berformat jpeg, png, atau jpg.',
-            'images.*.max' => 'Ukuran gambar maksimal 2MB.',
-        ]);
+        // [DEBUG 1] Log Data Masuk dari Browser
+        Log::info("--------------------------------------------------");
+        Log::info("START UPDATE VENUE ID: " . $id);
+        Log::info("RAW REQUEST DATA:", $request->all());
+
+        try {
+            // 1. Validasi Input
+            $data = $request->validate(
+                [
+                    'name' => 'required|string|max:255',
+                    'description' => 'required|string',
+                    'facilities' => 'required|string',
+                    'address' => 'required|string|max:255',
+                    'province_id' => 'required|string',
+                    'province_name' => 'required|string',
+                    'regency_id' => 'required|string',
+                    'regency_name' => 'required|string',
+                    'district_id' => 'required|string',
+                    'district_name' => 'required|string',
+                    'open_time' => 'required|date_format:H:i',
+                    'close_time' => 'required|date_format:H:i|after:open_time',
+                ],
+                [
+                    'name.required' => 'Nama venue wajib diisi.',
+                    'description.required' => 'Deskripsi venue wajib diisi.',
+                    'facilities.required' => 'Fasilitas venue wajib diisi.',
+                    'address.required' => 'Alamat venue wajib diisi.',
+                ]
+            );
+
+            // [DEBUG 2] Jika kode sampai sini, berarti Validasi LOLOS
+            Log::info("VALIDASI SUKSES. Data terfilter:", $data);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            // [DEBUG 3] Jika masuk sini, Validasi GAGAL
+            Log::error("VALIDASI GAGAL! Error:", $e->errors());
+
+            // Kita lempar lagi errornya supaya user tetap lihat pesan merah di layar
+            throw $e;
+        }
 
         // Find venue
         $venue = Venue::with('fields.schedules')->findOrFail($id);
 
         // Cek authorization
         if ($venue->user_id !== Auth::id()) {
+            Log::warning("UNAUTHORIZED ACCESS oleh User ID: " . Auth::id());
             abort(403, 'Unauthorized action.');
         }
 
-        // Hapus images dari data sebelum update
         unset($data['images']);
+        unset($data['delete_images']);
 
-        // Update venue
-        $venue->update($data);
+        // Update data text venue
+        $updated = $venue->update($data);
 
-        // Upload additional images jika ada
+        // [DEBUG 4] Cek status update database
+        Log::info("STATUS UPDATE DATABASE: " . ($updated ? 'BERHASIL' : 'GAGAL'));
+        Log::info("DATA VENUE SETELAH UPDATE:", $venue->fresh()->toArray());
+
+        if ($request->has('delete_images')) {
+            foreach ($request->delete_images as $imageId) {
+                // Cari gambar dan pastikan milik venue ini (Security Check)
+                $image = VenueImage::where('id', $imageId)
+                    ->where('venue_id', $venue->id)
+                    ->first();
+
+                if ($image) {
+                    // 1. Hapus file fisik di storage
+                    if (Storage::disk('public')->exists($image->image_path)) {
+                        Storage::disk('public')->delete($image->image_path);
+                    }
+                    // 2. Hapus data di database
+                    $image->delete();
+                }
+            }
+        }
+
+        // Upload additional images (Gambar Baru) jika ada
         if ($request->hasFile('images')) {
+            Log::info("ADA GAMBAR BARU YANG DIUPLOAD");
             foreach ($request->file('images') as $key => $image) {
                 $imagePath = $image->store('venues/images', 'public');
 
                 VenueImage::create([
                     'venue_id' => $venue->id,
                     'image_path' => $imagePath,
+                    // Cek apakah ini gambar pertama (jika semua gambar lama dihapus)
                     'is_primary' => VenueImage::where('venue_id', $venue->id)->count() === 0,
                 ]);
             }
         }
 
+        // --- SISA KODE KE BAWAH TETAP SAMA ---
+
         // Handle Field Baru
         if ($request->has('new_fields')) {
+            Log::info("MEMPROSES FIELD BARU:", $request->new_fields); // [DEBUG 5]
             foreach ($request->new_fields as $newFieldIndex => $fieldData) {
                 $newField = Field::create([
                     'venue_id' => $venue->id,
@@ -254,6 +308,7 @@ class VenueController extends Controller
 
         // Update field schedules yang sudah ada
         if ($request->has('prices')) {
+            Log::info("MEMPROSES UPDATE JADWAL (PRICES):", $request->prices); // [DEBUG 6]
             foreach ($request->prices as $fieldId => $days) {
                 // Pastikan field milik venue ini
                 $field = Field::where('id', $fieldId)
@@ -294,7 +349,6 @@ class VenueController extends Controller
 
         // 1. Hapus Sesi / Jam Spesifik (NEW)
         if ($request->has('deleted_schedules')) {
-            // Hapus data schedule berdasarkan ID-nya
             FieldSchedule::destroy($request->deleted_schedules);
         }
 
@@ -302,7 +356,7 @@ class VenueController extends Controller
         if ($request->has('deleted_days')) {
             foreach ($request->deleted_days as $fieldId => $days) {
                 FieldSchedule::where('field_id', $fieldId)
-                    ->whereIn('day', $days) // Pastikan nama hari di DB lowercase (senin, selasa)
+                    ->whereIn('day', $days)
                     ->delete();
             }
         }
@@ -314,8 +368,9 @@ class VenueController extends Controller
                 ->delete();
         }
 
-        return redirect()->route('profile.venues')->with('success', 'Venue berhasil diperbarui!');
+        Log::info("UPDATE SELESAI.");
 
+        return redirect()->route('profile.venues')->with('success', 'Venue berhasil diperbarui!');
     }
 
     /**
@@ -324,7 +379,7 @@ class VenueController extends Controller
     public function destroy(String $id)
     {
         //
-    $venue = Venue::with('images')->findOrFail($id);
+        $venue = Venue::with('images')->findOrFail($id);
 
         // Cek authorization
         if ($venue->user_id !== Auth::id()) {
@@ -343,7 +398,6 @@ class VenueController extends Controller
 
         return redirect()->route('profile.venues')
             ->with('success', 'Data venue dan gambar berhasil dihapus');
-
     }
 
     public function deleteImage(Request $request, $imageId)
@@ -380,16 +434,16 @@ class VenueController extends Controller
         }
 
         // Query builder dengan filter
-        $query = Booking::whereHas('field', function($q) use ($venueId) {
+        $query = Booking::whereHas('field', function ($q) use ($venueId) {
             $q->where('venue_id', $venueId);
         })
-        ->with(['field', 'schedule', 'user']);
+            ->with(['field', 'schedule', 'user']);
 
         // Filter berdasarkan search
         if ($request->filled('search')) {
-            $query->where(function($q) use ($request) {
+            $query->where(function ($q) use ($request) {
                 $q->where('booking_code', 'like', '%' . $request->search . '%')
-                ->orWhere('customer_name', 'like', '%' . $request->search . '%');
+                    ->orWhere('customer_name', 'like', '%' . $request->search . '%');
             });
         }
 

@@ -34,7 +34,8 @@
                                         <div class="d-flex align-items-center text-secondary">
                                             <i class="bi bi-geo-alt-fill text-danger me-2"></i>
                                             <span class="fs-">{{ $venue->address }},
-                                                {{ ucfirst($venue->city) }}</span>
+                                                {{ $venue->regency_name ? ucwords(strtolower($venue->regency_name)) : '-' }},
+                                                {{ $venue->district_name ? ucwords(strtolower($venue->district_name)) : '-' }}</span>
                                         </div>
                                     </div>
 
@@ -131,111 +132,65 @@
             </div>
             <div class="card">
                 <div class="card-body">
-                    <div class="row">
+                    {{-- Ulasan Pengunjung --}}
+                    <div class="row mt-5">
                         <div class="col-12">
                             <h3 class="fw-bold mb-4">
                                 <i class="bi bi-star-fill text-warning me-2"></i>Ulasan Pengunjung
-                                <span class="text-muted">({{ $venue->review_count }} ulasan)</span>
+                                <span class="text-muted fs-5">({{ $venue->review_count }} ulasan)</span>
                             </h3>
 
-                            <div class="row">
-                                {{-- KOLOM KIRI: Daftar Review (Bisa dilihat semua orang) --}}
-                                <div class="col-md-8">
-                                    <div class="card border-0 shadow-sm">
-                                        <div class="card-body">
-                                            @forelse($venue->reviews as $review)
-                                                <div class="mb-3 border-bottom pb-3">
-                                                    <div class="d-flex justify-content-between align-items-center mb-2">
-                                                        <div class="d-flex align-items-center">
-                                                            {{-- Avatar User Default --}}
-                                                            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3"
-                                                                style="width: 40px; height: 40px; font-weight: bold;">
-                                                                {{ substr($review->user->name, 0, 1) }}
-                                                            </div>
-                                                            <div>
-                                                                <h6 class="mb-0 fw-bold">{{ $review->user->name }}
-                                                                </h6>
-                                                                <small
-                                                                    class="text-muted">{{ $review->created_at->diffForHumans() }}</small>
-                                                            </div>
-                                                        </div>
-                                                        {{-- Tampilan Bintang --}}
-                                                        <div class="text-warning">
-                                                            @for ($i = 1; $i <= 5; $i++)
-                                                                <i
-                                                                    class="bi bi-star{{ $i <= $review->rating ? '-fill' : '' }}"></i>
-                                                            @endfor
-                                                        </div>
+                            {{-- Daftar Review (Full Width) --}}
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-body">
+                                    @forelse($venue->reviews as $review)
+                                        <div class="mb-3 border-bottom pb-3">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <div class="d-flex align-items-center">
+                                                    {{-- Avatar User Default --}}
+                                                    <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-3"
+                                                        style="width: 40px; height: 40px; font-weight: bold;">
+                                                        {{ substr($review->user->name, 0, 1) }}
                                                     </div>
-                                                    <p class="text-muted mb-0">{{ $review->comment }}</p>
+                                                    <div>
+                                                        <h6 class="mb-0 fw-bold">{{ $review->user->name }}</h6>
+                                                        <small
+                                                            class="text-muted">{{ $review->created_at->diffForHumans() }}</small>
+                                                    </div>
                                                 </div>
-                                            @empty
-                                                <div class="text-center py-4">
-                                                    <i class="bi bi-chat-square-text text-muted fs-1"></i>
-                                                    <p class="text-muted mt-2">Belum ada ulasan untuk venue ini.</p>
+                                                {{-- Tampilan Bintang --}}
+                                                <div class="text-warning">
+                                                    @for ($i = 1; $i <= 5; $i++)
+                                                        <i
+                                                            class="bi bi-star{{ $i <= $review->rating ? '-fill' : '' }}"></i>
+                                                    @endfor
                                                 </div>
-                                            @endforelse
+                                            </div>
+                                            <p class="text-muted mb-0">{{ $review->comment }}</p>
                                         </div>
-                                    </div>
-                                </div>
-
-                                {{-- KOLOM KANAN: Form Input (Hanya User Login & Role 'user') --}}
-                                <div class="col-md-4">
-                                    @auth
-                                        @if (Auth::user()->role === 'user')
-                                            <div class="card border-0 shadow-sm bg-light">
-                                                <div class="card-body">
-                                                    <h5 class="fw-bold mb-3">Tulis Ulasan</h5>
-                                                    <form action="{{ route('reviews.store') }}" method="POST">
-                                                        @csrf
-                                                        <input type="hidden" name="venue_id" value="{{ $venue->id }}">
-
-                                                        <div class="mb-3">
-                                                            <label class="form-label fw-semibold">Rating</label>
-                                                            <select name="rating" class="form-select" required>
-                                                                <option value="5">⭐⭐⭐⭐⭐ (Sangat Bagus)</option>
-                                                                <option value="4">⭐⭐⭐⭐ (Bagus)</option>
-                                                                <option value="3">⭐⭐⭐ (Cukup)</option>
-                                                                <option value="2">⭐⭐ (Kurang)</option>
-                                                                <option value="1">⭐ (Sangat Buruk)</option>
-                                                            </select>
-                                                        </div>
-
-                                                        <div class="mb-3">
-                                                            <label class="form-label fw-semibold">Komentar</label>
-                                                            <textarea name="comment" class="form-control" rows="3" placeholder="Bagaimana pengalaman Anda main di sini?"
-                                                                required></textarea>
-                                                        </div>
-
-                                                        <button type="submit" class="btn btn-primary w-100">
-                                                            <i class="bi bi-send me-1"></i> Kirim Ulasan
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            </div>
-                                        @else
-                                            {{-- Jika Login tapi Role Admin --}}
-                                            <div class="alert alert-info">
-                                                <i class="bi bi-info-circle me-1"></i> Untuk memberikan ulasan, silakan
-                                                login sebagai user dan akun ada sudah pernah booking.
-                                            </div>
-                                        @endif
-                                    @else
-                                        {{-- Jika Belum Login --}}
-                                        <div class="card border-0 shadow-sm bg-light text-center">
-                                            <div class="card-body">
-                                                <i class="bi bi-lock-fill fs-1 text-secondary"></i>
-                                                <h6 class="mt-3">Ingin memberikan ulasan?</h6>
-                                                <p class="small text-muted">Silakan login sebagai penyewa untuk menulis
-                                                    ulasan.</p>
-                                                <a href="{{ route('login') }}"
-                                                    class="btn btn-outline-primary btn-sm">Login
-                                                    Sekarang</a>
-                                            </div>
+                                    @empty
+                                        <div class="text-center py-5">
+                                            <i class="bi bi-chat-square-text text-muted fs-1"></i>
+                                            <p class="text-muted mt-2">Belum ada ulasan untuk venue ini.</p>
                                         </div>
-                                    @endauth
+                                    @endforelse
                                 </div>
                             </div>
+
+                            {{-- Alert Info agar user tahu cara review --}}
+                            {{-- @auth
+                                @if (Auth::user()->role === 'user')
+                                    <div class="alert alert-info mt-3 d-flex align-items-center">
+                                        <i class="bi bi-info-circle-fill me-2 fs-4"></i>
+                                        <div>
+                                            Ingin memberikan ulasan? Silakan beri ulasan pada menu
+                                            <a href="{{ route('bookings.index') }}"
+                                                class="fw-bold text-decoration-underline">Riwayat Booking</a>
+                                            setelah pesanan Anda dikonfirmasi.
+                                        </div>
+                                    </div>
+                                @endif
+                            @endauth --}}
                         </div>
                     </div>
                 </div>
@@ -250,8 +205,8 @@
 
                     @php
 
-                    \Carbon\Carbon::setLocale('id');
-                    date_default_timezone_set('Asia/Jakarta');
+                        \Carbon\Carbon::setLocale('id');
+                        date_default_timezone_set('Asia/Jakarta');
 
                         $today = \Carbon\Carbon::now();
                         $dates = collect();
@@ -287,8 +242,7 @@
                                 <div class="col">
                                     <button class="btn btn-date-selector w-100 {{ $index === 0 ? 'active' : '' }}"
                                         data-date="{{ $dateInfo['date']->format('Y-m-d') }}"
-                                        data-day="{{ $dateInfo['day_key'] }}"
-                                        onclick="filterByDate(this)">
+                                        data-day="{{ $dateInfo['day_key'] }}" onclick="filterByDate(this)">
                                         <div class="date-day">{{ $dateInfo['day_name'] }}</div>
                                         <div class="date-month">{{ $dateInfo['date']->format('d') }}
                                             {{ $dateInfo['date']->translatedFormat('M') }}</div>

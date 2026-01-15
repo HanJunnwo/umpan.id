@@ -97,6 +97,7 @@
                     </div>
 
                     {{-- SECTION 3: LOKASI --}}
+                    {{-- SECTION: LOKASI --}}
                     <div class="card border-0 shadow-sm mb-4">
                         <div class="card-header bg-light">
                             <h6 class="mb-0">
@@ -105,28 +106,66 @@
                         </div>
                         <div class="card-body">
                             <div class="row">
-                                <div class="col-md-8 mb-3">
+                                {{-- Provinsi --}}
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label fw-semibold">
+                                        Provinsi <span class="text-danger">*</span>
+                                    </label>
+                                    <select name="province_id" id="provinceSelect"
+                                        class="form-select @error('province_id') is-invalid @enderror"
+                                        data-selected="{{ old('province_id') }}" required>
+                                        <option value="">-- Pilih Provinsi --</option>
+                                    </select>
+                                    <input type="hidden" name="province_name" id="provinceName" />
+                                    @error('province_id')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                {{-- Kabupaten/Kota --}}
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label fw-semibold">
+                                        Kabupaten/Kota <span class="text-danger">*</span>
+                                    </label>
+                                    <select name="regency_id" id="regencySelect"
+                                        class="form-select @error('regency_id') is-invalid @enderror"
+                                        data-selected="{{ old('regency_id') }}" required disabled>
+                                        <option value="">-- Pilih Kabupaten/Kota --</option>
+                                    </select>
+                                    <input type="hidden" name="regency_name" id="regencyName" />
+                                    @error('regency_id')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                {{-- Kecamatan --}}
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label fw-semibold">
+                                        Kecamatan <span class="text-danger">*</span>
+                                    </label>
+                                    <select name="district_id" id="districtSelect"
+                                        class="form-select @error('district_id') is-invalid @enderror"
+                                        data-selected="{{ old('district_id') }}" required disabled>
+                                        <option value="">-- Pilih Kecamatan --</option>
+                                    </select>
+                                    <input type="hidden" name="district_name" id="districtName" />
+                                    @error('district_id')
+                                        <div class="invalid-feedback">{{ $message }}</div>
+                                    @enderror
+                                </div>
+
+                                {{-- Alamat Lengkap --}}
+                                <div class="col-md-12 mb-3">
                                     <label class="form-label fw-semibold">
                                         Alamat Lengkap <span class="text-danger">*</span>
                                     </label>
                                     <input type="text" name="address"
                                         class="form-control @error('address') is-invalid @enderror"
-                                        placeholder="Jl. Contoh No. 123" value="{{ old('address') }}" required>
+                                        placeholder="Jl. Contoh No. 123, RT/RW, Kelurahan"
+                                        value="{{ old('address') }}" required />
+                                    <small class="text-muted">Masukkan alamat detail (nama jalan, nomor, RT/RW,
+                                        kelurahan)</small>
                                     @error('address')
-                                        <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-
-                                <div class="col-md-4 mb-3">
-                                    <label class="form-label fw-semibold">
-                                        Kota <span class="text-danger">*</span>
-                                    </label>
-                                    {{-- tehubung ke file city-select.js --}}
-                                    <select name="city"
-                                        class="form-select city-select @error('city') is-invalid @enderror"
-                                        data-selected="{{ old('city') }}" required>
-                                    </select>
-                                    @error('city')
                                         <div class="invalid-feedback">{{ $message }}</div>
                                     @enderror
                                 </div>
@@ -200,4 +239,6 @@
         </div>
     </div>
 </div>
+
+@vite(['resources/js/modal-add-venue.js'])
 <!-- End Modal Add -->

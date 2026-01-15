@@ -80,7 +80,7 @@ class BookingController extends Controller
                 'total_price' => $schedule->price,
                 'booking_code' => Booking::generateBookingCode(),
                 'status' => 'pending',
-                'payment_status' => 'paid',
+                'payment_status' => 'unpaid',
                 'expired_at' => Carbon::parse($request->booking_date)->addDay(),
             ]);
 
@@ -137,7 +137,7 @@ class BookingController extends Controller
             }
 
             // Update status
-            $booking->update(['status' => 'confirmed']);
+            $booking->update(['status' => 'confirmed', 'payment_status' => 'paid',]);
 
             return response()->json([
                 'success' => true,

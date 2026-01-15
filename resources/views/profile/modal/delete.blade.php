@@ -61,7 +61,7 @@
                                     <div class="small">
                                         <div class="d-flex align-items-center mb-2">
                                             <span class="badge bg-primary bg-opacity-10 text-primary me-2">
-                                                <i class="bi bi-geo-alt-fill me-1"></i>{{ ucfirst($venue->city) }}
+                                                <i class="bi bi-geo-alt-fill me-1"></i>{{ $venue->regency_name ? ucwords(strtolower($venue->regency_name)) : '-' }}
                                             </span>
                                             <span class="badge bg-success bg-opacity-10 text-success">
                                                 <i class="bi bi-tag-fill me-1"></i>{{ str_replace('_', ' ', ucfirst($venue->type)) }}

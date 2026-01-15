@@ -10,24 +10,26 @@
             </div>
         </div>
     </div>
-    <div  id="venue">
+    <div id="venue">
+        {{-- Search Section --}}
         {{-- Search Section --}}
         <div class="search-section">
             <div class="container">
                 <div class="search-box">
-                    <form action="/" method="GET">
+                    <form action="/" method="GET" id="searchForm">
                         <div class="row g-2 search-input-group align-items-center">
-                            <div class="col-md-7">
+                            <div class="col-md-4">
                                 <input type="text" name="search" class="form-control"
                                     placeholder="Cari nama lapangan..." value="{{ request('search') }}">
                             </div>
                             <div class="col-md-3">
-                                <select name="city" class="form-select">
-                                    <option value="">Semua Kota</option>
-                                    <option value="medan" {{ request('city') == 'medan' ? 'selected' : '' }}>Medan</option>
-                                    <option value="aceh" {{ request('city') == 'aceh' ? 'selected' : '' }}>Aceh</option>
-                                    <option value="jakarta" {{ request('city') == 'jakarta' ? 'selected' : '' }}>Jakarta
-                                    </option>
+                                <select name="province_id" id="filterProvinceSelect" class="form-select">
+                                    <option value="">Semua Provinsi</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <select name="regency_id" id="filterRegencySelect" class="form-select" disabled>
+                                    <option value="">Semua Kab/Kota</option>
                                 </select>
                             </div>
                             <div class="col-md-2">
@@ -40,6 +42,86 @@
                 </div>
             </div>
         </div>
+
+        {{-- Script untuk filter wilayah di dashboard --}}
+        @push('scripts')
+            <script>
+                document.addEventListener('DOMContentLoaded', async function() {
+                    const API_BASE_URL = '/api/wilayah';
+                    const provinceSelect = document.getElementById('filterProvinceSelect');
+                    const regencySelect = document.getElementById('filterRegencySelect');
+
+                    // Nilai yang sudah dipilih sebelumnya (dari URL)
+                    const selectedProvinceId = '{{ request('province_id') }}';
+                    const selectedRegencyId = '{{ request('regency_id') }}';
+
+                    // Fungsi untuk title case
+                    function toTitleCase(str) {
+                        return str.toLowerCase().replace(/\b\w/g, char => char.toUpperCase());
+                    }
+
+                    // Load provinces
+                    try {
+                        const response = await fetch(`${API_BASE_URL}/provinces`);
+                        const provinces = await response.json();
+
+                        provinces.forEach(province => {
+                            const option = document.createElement('option');
+                            option.value = province.id;
+                            option.textContent = toTitleCase(province.name);
+                            if (province.id === selectedProvinceId) {
+                                option.selected = true;
+                            }
+                            provinceSelect.appendChild(option);
+                        });
+
+                        // Jika ada provinsi yang sudah dipilih, load regencies-nya
+                        if (selectedProvinceId) {
+                            await loadRegencies(selectedProvinceId, selectedRegencyId);
+                        }
+                    } catch (error) {
+                        console.error('Error loading provinces:', error);
+                    }
+
+                    // Province change handler
+                    provinceSelect.addEventListener('change', async function() {
+                        const provinceId = this.value;
+
+                        // Reset regency select
+                        regencySelect.innerHTML = '<option value="">Semua Kab/Kota</option>';
+                        regencySelect.disabled = true;
+
+                        if (provinceId) {
+                            await loadRegencies(provinceId);
+                        }
+                    });
+
+                    // Load regencies function
+                    async function loadRegencies(provinceId, selectedId = '') {
+                        try {
+                            regencySelect.innerHTML = '<option value="">Memuat...</option>';
+                            const response = await fetch(`${API_BASE_URL}/regencies/${provinceId}`);
+                            const regencies = await response.json();
+
+                            regencySelect.innerHTML = '<option value="">Semua Kab/Kota</option>';
+                            regencies.forEach(regency => {
+                                const option = document.createElement('option');
+                                option.value = regency.id;
+                                option.textContent = toTitleCase(regency.name);
+                                if (regency.id === selectedId) {
+                                    option.selected = true;
+                                }
+                                regencySelect.appendChild(option);
+                            });
+                            regencySelect.disabled = false;
+                        } catch (error) {
+                            console.error('Error loading regencies:', error);
+                            regencySelect.innerHTML = '<option value="">Semua Kab/Kota</option>';
+                        }
+                    }
+                });
+            </script>
+        @endpush
 
         {{-- Venues Section --}}
 
@@ -68,7 +150,7 @@
                                         <div class="venue-meta">
                                             <span>
                                                 <i class="bi bi-geo-alt-fill text-primary"></i>
-                                                {{ ucfirst($venue->city) }}
+                                                {{ $venue->regency_name ? ucwords(strtolower($venue->regency_name)) : '-' }}
                                             </span>
                                             <span>
                                                 <i class="bi bi-grid-3x3-gap-fill text-info"></i>
@@ -129,15 +211,16 @@
                             <div class="accordion my-3" id="faqAccordion">
                                 <div class="accordion-item">
                                     <h2 class="accordion-header" id="headingOne">
-                                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                                            data-bs-target="#collapseOne">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseOne">
                                             Bagaimana cara memesan lapangan?
                                         </button>
                                     </h2>
-                                    <div id="collapseOne" class="accordion-collapse collapse" aria-labelledby="headingOne"
-                                        data-bs-parent="#faqAccordion">
+                                    <div id="collapseOne" class="accordion-collapse collapse"
+                                        aria-labelledby="headingOne" data-bs-parent="#faqAccordion">
                                         <div class="accordion-body">
-                                            Untuk memesan lapangan, cukup cari lapangan yang Anda inginkan, pilih tanggal
+                                            Untuk memesan lapangan, cukup cari lapangan yang Anda inginkan, pilih
+                                            tanggal
                                             dan waktu, lalu ikuti petunjuk pemesanan di halaman lapangan tersebut.
                                         </div>
                                     </div>
@@ -147,13 +230,13 @@
                             <div class="accordion my-3" id="faqAccordion">
                                 <div class="accordion-item">
                                     <h2 class="accordion-header" id="headingTwo">
-                                        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse"
-                                            data-bs-target="#collapseTwo">
+                                        <button class="accordion-button collapsed" type="button"
+                                            data-bs-toggle="collapse" data-bs-target="#collapseTwo">
                                             Apakah saya harus login untuk memesan?
                                         </button>
                                     </h2>
-                                    <div id="collapseTwo" class="accordion-collapse collapse" aria-labelledby="headingTwo"
-                                        data-bs-parent="#faqAccordion">
+                                    <div id="collapseTwo" class="accordion-collapse collapse"
+                                        aria-labelledby="headingTwo" data-bs-parent="#faqAccordion">
                                         <div class="accordion-body">
                                             Tidak, Anda dapat memesan lapangan tanpa login. Namun, jika Anda login,
                                             data Anda akan otomatis terisi dan Anda dapat melihat riwayat booking.

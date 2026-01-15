@@ -29,7 +29,8 @@
                     <div class="card mb-3">
                         <div class="card-body">
                             <div class="row">
-                                <div class="col-md-8">
+                                {{-- KOLOM KIRI: Detail Booking --}}
+                                <div class="col-md-7">
                                     <h5 class="fw-bold">{{ $booking->field->venue->name }}</h5>
                                     <p class="text-muted mb-2">{{ $booking->field->name }}</p>
 
@@ -60,18 +61,94 @@
                                             Rp {{ number_format($booking->total_price, 0, ',', '.') }}
                                         </span>
                                     </p>
+
+                                    {{-- Tombol Cancel (Hanya jika pending) --}}
+                                    <div class="mt-3">
+                                        @if($booking->status == 'pending' && $booking->booking_date->greaterThan(now()->addDay()))
+                                            <form action="{{ route('bookings.cancel', $booking->id) }}"
+                                                  method="POST"
+                                                  onsubmit="return confirm('Yakin ingin membatalkan booking ini?')">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="btn btn-danger btn-sm">
+                                                    <i class="bi bi-x-circle me-1"></i> Batalkan
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </div>
-                                <div class="col-md-4 text-end">
-                                    @if($booking->status == 'pending' && $booking->booking_date->greaterThan(now()->addDay()))
-                                        <form action="{{ route('bookings.cancel', $booking->id) }}"
-                                              method="POST"
-                                              onsubmit="return confirm('Yakin ingin membatalkan booking ini?')">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="btn btn-danger btn-sm">
-                                                <i class="bi bi-x-circle me-1"></i>Batalkan
-                                            </button>
-                                        </form>
+
+                                {{-- KOLOM KANAN: AREA REVIEW --}}
+                                <div class="col-md-5 border-start">
+                                    {{-- Cek jika status CONFIRMED --}}
+                                    @if($booking->status == 'confirmed')
+                                        @php
+                                            // Cek apakah user SUDAH me-review venue ini
+                                            // Kita ambil dari relasi venue -> reviews -> filter by user_id
+                                            $existingReview = $booking->field->venue->reviews
+                                                                ->where('user_id', auth()->id())
+                                                                ->first();
+                                        @endphp
+
+                                        @if($existingReview)
+                                            {{-- TAMPILAN JIKA SUDAH REVIEW --}}
+                                            <div class="alert alert-light border">
+                                                <h6 class="fw-bold text-success mb-2">
+                                                    <i class="bi bi-check-circle-fill me-1"></i> Terima kasih atas ulasan Anda!
+                                                </h6>
+                                                <div class="text-warning mb-1">
+                                                    @for ($i = 1; $i <= 5; $i++)
+                                                        <i class="bi bi-star{{ $i <= $existingReview->rating ? '-fill' : '' }}"></i>
+                                                    @endfor
+                                                </div>
+                                                <p class="small text-muted mb-0 fst-italic">"{{ $existingReview->comment }}"</p>
+                                            </div>
+                                        @else
+                                            {{-- TAMPILAN FORM JIKA BELUM REVIEW --}}
+                                            <div class="bg-light p-3 rounded">
+                                                <h6 class="fw-bold mb-2">Beri Ulasan</h6>
+                                                <form action="{{ route('reviews.store') }}" method="POST">
+                                                    @csrf
+                                                    <input type="hidden" name="venue_id" value="{{ $booking->field->venue->id }}">
+
+                                                    {{-- Input Rating --}}
+                                                    <div class="input-group input-group-sm mb-2">
+                                                        <span class="input-group-text">⭐</span>
+                                                        <select name="rating" class="form-select" required>
+                                                            <option value="" selected disabled>Pilih Bintang</option>
+                                                            <option value="5">⭐⭐⭐⭐⭐ Sangat Bagus</option>
+                                                            <option value="4">⭐⭐⭐⭐ Bagus</option>
+                                                            <option value="3">⭐⭐⭐ Cukup</option>
+                                                            <option value="2">⭐⭐ Kurang</option>
+                                                            <option value="1">⭐ Buruk</option>
+                                                        </select>
+                                                    </div>
+
+                                                    {{-- Input Komentar --}}
+                                                    <textarea name="comment" class="form-control form-control-sm mb-2"
+                                                              rows="2" placeholder="Bagaimana pengalaman Anda main di sini?" required></textarea>
+
+                                                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                                                        <i class="bi bi-send me-1"></i> Kirim Ulasan
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        @endif
+                                    @else
+                                        {{-- Jika status belum confirmed / cancelled --}}
+                                        <div class="d-flex align-items-center justify-content-center h-100 text-muted small">
+                                            @if($booking->status == 'pending')
+                                                <div class="text-center">
+                                                    <i class="bi bi-hourglass-split fs-4"></i><br>
+                                                    Selesaikan pembayaran<br>untuk memberi ulasan.
+                                                </div>
+                                            @else
+                                                <div class="text-center">
+                                                    <i class="bi bi-x-circle fs-4"></i><br>
+                                                    Booking dibatalkan.
+                                                </div>
+                                            @endif
+                                        </div>
                                     @endif
                                 </div>
                             </div>

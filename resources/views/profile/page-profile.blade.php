@@ -53,7 +53,7 @@
                                         <div class="mb-3">
                                             <div class="d-flex align-items-center text-muted small mb-1">
                                                 <i class="bi bi-geo-alt-fill me-2 text-primary"></i>
-                                                <span>{{ $venue->address }}, {{ ucfirst($venue->city) }}</span>
+                                                <span>{{ $venue->address }}, {{ $venue->regency_name ? ucwords(strtolower($venue->regency_name)) : '-' }}</span>
                                             </div>
                                             <div class="d-flex align-items-center text-muted small">
                                                 <i class="bi bi-clock-fill me-2 text-primary"></i>
@@ -184,3 +184,4 @@
 @include('profile.modal.edit')
 @include('profile.modal.delete')
 @include('profile.modal.add')
+@vite(['resources/js/modal-upload.js'])

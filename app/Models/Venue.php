@@ -23,7 +23,12 @@ class Venue extends Model
         'description',
         'facilities',
         'address',
-        'city',
+        'province_id',
+        'province_name',
+        'regency_id',
+        'regency_name',
+        'district_id',
+        'district_name',
         'open_time',
         'close_time',
     ];
@@ -76,5 +81,14 @@ class Venue extends Model
     public function getReviewCountAttribute()
     {
         return $this->reviews()->count();
+    }
+    public function getFullLocationAttribute(): string
+    {
+        $parts = array_filter([
+            $this->district_name,
+            $this->regency_name,
+            $this->province_name,
+        ]);
+        return implode(', ', $parts);
     }
 }
